@@ -1,15 +1,19 @@
-# Konnect (community fork)
+# REKonnect-KiCad
 
 An MCP server that lets Claude and other AI assistants design schematics and
-PCBs in KiCad 10. This repository is an independent fork of
+PCBs in KiCad 10. REKonnect-KiCad is an independent fork of
 [mixelpixx/Konnect](https://github.com/mixelpixx/Konnect), continued under the
 AGPL-3.0 from upstream v0.13.0. It is not affiliated with or endorsed by the
 original authors.
 
-**301 tools across 26 on-demand toolsets.** That is 73 tools and five
+**317 tools across 27 on-demand toolsets.** That is 89 tools and six
 toolsets more than upstream v0.13.0.
 
-Current release: **2026.12.7** · [Changelog](CHANGELOG.md)
+Current release: **2026.12.26** · [Changelog](CHANGELOG.md)
+
+The project is named REKonnect-KiCad; the program, its tools, its settings
+and its KiCad plugin keep the name `konnect`, so existing setups carry over.
+"Konnect" in these documents means that program.
 
 This README covers what the fork changes. For what Konnect is, how it works
 and how to set it up with an AI client, see the
@@ -21,9 +25,10 @@ apply to this fork unless a section below says otherwise.
 Release 2026.11.26 added 43 tools and many options to existing ones; the
 rows marked *2026.11.30* add 17 more from that release, and those marked
 *2026.12.3* add 3 more from that one, and those marked *2026.12.6* add 10
-more from this one. Each file-based
+more, and those marked *2026.12.26* add 16 more from this one. Each file-based
 feature is checked by KiCad's own re-save, render, netlist, DRC or ERC; each
-live-board feature was exercised against a running KiCad 10.0.7.
+live-board feature was exercised against a running KiCad 10.0.7, and the
+2026.12.26 additions against 10.0.9.
 
 | Area | Added |
 |---|---|
@@ -43,6 +48,7 @@ live-board feature was exercised against a running KiCad 10.0.7.
 | Routing (*2026.12.6*) | `autoroute_board` (one-call autorouting with KiCadRoutingTools: escape fan-out, several net orderings scored by DRC, the best added in one undo step), `route_board_native` (experimental: Konnect's own router, with coupled and length-matched differential pairs, to a separate file), `edit_routing`, `find_via_sites` and `tune_pair_length` (new toolset `pcb_routing_edit`) |
 | Checks (*2026.12.6*) | `audit_return_paths` (fast nets over plane gaps and splits), `check_board_link` (two connectors on two boards compared pin by pin) |
 | Schematic text (*2026.12.6*) | `list_schematic_texts`, `edit_schematic_text`, `delete_schematic_text` |
+| KiCad 10.0.9 API (*2026.12.26*) | teardrops on an open board; design variants and embedded files (new toolset `pcb_variants`); the editor's active and visible layers; a copy of the live board; tables, reference points and text boxes; zone corner smoothing; solder-mask openings on tracks; free vias; pad fabrication properties; DRC/ERC severity filters; DNP options on plots; PostScript and BOM XML exports |
 | Several KiCads and AI sessions (*2026.11.30*) | Konnect finds the KiCad that has the board open, and live calls to one KiCad take turns across sessions |
 
 Also in this release:
@@ -58,8 +64,8 @@ Also in this release:
   improving (`stop_after_stale_passes`, default 7): about 82 s to 65 s on
   the board below, with the same result. Figures are in the
   [changelog](CHANGELOG.md).
-- **Limits:** teardrops need the board closed in KiCad (its API cannot set
-  them); schematic HPGL plots are gone from KiCad 10. The changelog lists
+- **Limits:** schematic and board HPGL plots are gone from KiCad 10; KiCad
+  10.0.9 still has no schematic API, so schematic tools work on files. The changelog lists
   everything that was and was not verified.
 
 ### Autorouting benchmark
@@ -99,7 +105,7 @@ only; on other platforms, build from source.
 
 **KiCad plugin (macOS, Apple Silicon)**
 
-1. Download `konnect-pcm-v2026.12.7-macos.zip` from this repository's Releases
+1. Download `rekonnect-kicad-pcm-v2026.12.26-macos.zip` from this repository's Releases
    page.
 2. In KiCad, open **Plugin and Content Manager → Install from File** and select
    the zip.

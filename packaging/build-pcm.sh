@@ -90,7 +90,7 @@ if [ ! -f "$binary" ]; then
     exit 1
 fi
 
-staging="$(mktemp -d)/konnect-pcm-$version"
+staging="$(mktemp -d)/rekonnect-kicad-pcm-$version"
 mkdir -p "$staging/plugins/bin" "$staging/plugins/resources" "$staging/resources"
 
 # Plugin files
@@ -156,7 +156,7 @@ mkdir -p "$out_dir"
 # zip runs from inside $staging below; a relative --out would resolve there
 # and fail with "Could not create output file". Absolutize it first.
 out_dir="$(cd "$out_dir" && pwd)"
-zip_path="$out_dir/konnect-pcm-v$version-$platform.zip"
+zip_path="$out_dir/rekonnect-kicad-pcm-v$version-$platform.zip"
 rm -f "$zip_path"
 ( cd "$staging" && zip -rqX "$zip_path" metadata.json plugins resources )
 
@@ -173,4 +173,4 @@ echo "  download_size:   $size"
 echo "  install_size:    $install_size"
 echo "  download_sha256: $sha"
 echo "  platforms:       [$platform]"
-echo "  download_url:    https://github.com/mixelpixx/Konnect/releases/download/v$version/konnect-pcm-v$version-$platform.zip"
+echo "  download_url:    https://github.com/mixelpixx/Konnect/releases/download/v$version/rekonnect-kicad-pcm-v$version-$platform.zip"

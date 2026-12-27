@@ -40,7 +40,7 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 
 if (-not (Test-Path $BinaryPath)) { throw "Binary not found: $BinaryPath" }
 
-$staging = Join-Path ([System.IO.Path]::GetTempPath()) "konnect-pcm-$Version"
+$staging = Join-Path ([System.IO.Path]::GetTempPath()) "rekonnect-kicad-pcm-$Version"
 if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
 New-Item -ItemType Directory -Path "$staging/plugins/bin", "$staging/plugins/resources", "$staging/resources" -Force | Out-Null
 
@@ -91,7 +91,7 @@ $metadata | ConvertTo-Json -Depth 10 | Set-Content "$staging/metadata.json"
 
 # Zip it
 New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
-$zipPath = Join-Path (Resolve-Path $OutDir) "konnect-pcm-v$Version-$Platform.zip"
+$zipPath = Join-Path (Resolve-Path $OutDir) "rekonnect-kicad-pcm-v$Version-$Platform.zip"
 if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
 Compress-Archive -Path "$staging/*" -DestinationPath $zipPath
 
@@ -104,4 +104,4 @@ Write-Host "  download_size:   $size"
 Write-Host "  install_size:    $installSize"
 Write-Host "  download_sha256: $sha"
 Write-Host "  platforms:       [$Platform]"
-Write-Host "  download_url:    https://github.com/mixelpixx/Konnect/releases/download/v$Version/konnect-pcm-v$Version-$Platform.zip"
+Write-Host "  download_url:    https://github.com/mixelpixx/Konnect/releases/download/v$Version/rekonnect-kicad-pcm-v$Version-$Platform.zip"

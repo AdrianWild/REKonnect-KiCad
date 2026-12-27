@@ -6,7 +6,7 @@ Two modes, combinable:
   python packaging/validate-pcm.py --metadata packaging/metadata.json
       Validate a metadata.json file against the vendored packages.v1 schema.
 
-  python packaging/validate-pcm.py --zip dist/konnect-pcm-v0.1.2.zip
+  python packaging/validate-pcm.py --zip dist/rekonnect-kicad-pcm-v0.1.2.zip
       Assert the PCM zip structure (metadata at root, plugin launcher,
       per-OS entrypoint binary, icons) and validate the embedded metadata.
 

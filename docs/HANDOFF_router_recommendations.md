@@ -5,11 +5,11 @@ This note comes from a Claude Code session that used Konnect to route a dense 4-
 **Status (2026.12.3):** all three recommended tools are implemented: `find_pour_fragments` (1), `audit_diff_pair_order` (2) and `find_routing_blockers` (3). The router core below is still not adopted.
 
 ## Reference material (read these first)
-- Prototype source: `/Users/user/Documents/KiCad/snowCrash/tools/rt_router/`
+- Prototype source: the `tools/rt_router/` folder of the board project (not part of this repository)
   - `rt.cpp`: the router. The useful parts are `prep()` (clearance grid), the reachability flood at the top of `astar()`, `components()` (per-net connectivity), and the `DROP` handling in `main()`.
   - `ext.py`: board extraction, including the `DROPPOUR` block that finds pour fragments without a via.
   - `NOTES.md`: the flow that worked and the environment switches.
-- Example board: `/Users/user/Documents/KiCad/snowCrash/snowCrash.kicad_pcb` (4 layers, In1 = GND plane, F/B GND pour).
+- Example board: the snowCrash main board (4 layers, In1 = GND plane, F/B GND pour).
 
 ## Recommended tools, in build order
 

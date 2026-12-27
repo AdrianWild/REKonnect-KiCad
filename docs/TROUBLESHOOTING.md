@@ -431,8 +431,9 @@ anything until it restarts. Restart that KiCad.
 
 ## `set_teardrops` refuses an open board
 
-KiCad's API cannot switch teardrops on for pads and vias. Either use Edit >
-Edit Teardrops in KiCad's PCB editor, or save and close the board and run
+On KiCad 10.0.7 or later `set_teardrops` works on the open board. An older
+KiCad 10 has no teardrop settings in its API: either use Edit > Edit
+Teardrops in the PCB editor, or save and close the board and run
 `set_teardrops`, which has KiCad build them on a copy and writes the result
 back.
 
@@ -527,7 +528,7 @@ callable tools, the fix is to make the *first* listing complete:
 ```
 
 in `konnect.toml` in the working directory, or a `settings.json` beside the binary. Every toolset is then loaded at
-startup, so `tools/list` carries all 308 tools from the first call.
+startup, so `tools/list` carries all 324 tools from the first call.
 
 It is off by default because it costs what the router exists to save: roughly
 25K tokens per listing instead of ~2K. Turn it on only if your client needs it.
@@ -627,7 +628,7 @@ copper layers.
 ## Plugin doesn't appear in KiCAD
 
 Install via **Plugin and Content Manager → Install from File** with the
-`konnect-pcm-*.zip` release asset (not the bare binary archives), then restart
+`rekonnect-kicad-pcm-*.zip` release asset (not the bare binary archives), then restart
 KiCAD.
 
 ## A board no longer opens after `set_active_layer`
@@ -639,6 +640,6 @@ active layer belongs to the editor session, not the `.kicad_pcb` document.
 Close the board in KiCad, make a backup copy, remove only the injected
 `(active_layer "...")` line from the board file, and reopen the board. Do not
 remove the surrounding `(setup ...)` block. Konnect versions containing the
-fix for #610 refuse `set_active_layer` with `unsupported_capability` and leave
-the file byte-identical until stable KiCad IPC exposes a native operation with
-readback.
+fix for #610 never write the active layer to the file. Current versions set it
+in the running PCB editor through KiCad's API, with readback, and fail without
+writing anything when no KiCad has the board open.

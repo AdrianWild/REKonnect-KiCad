@@ -3,6 +3,22 @@
 Konnect's tool schemas are public API. This file records intentional argument
 removals and the supported replacement workflow.
 
+## 2026.12.26: KiCad 10.0.9 API (minor release)
+
+- `set_active_layer` no longer returns `unsupported_capability`. It sets the
+  active layer in the running PCB editor and returns `active_layer` and
+  `previous_layer`; with no KiCad holding the board it fails without writing.
+- `set_teardrops` accepts a board open in KiCad 10.0.7 or later and then
+  answers with `source: "ipc"`; the closed-board answer carries
+  `source: "file"`.
+- `run_drc`, `get_drc_violations` and `run_erc`: findings the project
+  excludes are counted in `excluded`, not in `errors` or `warnings`. Pass
+  `include_severities: ["error", "warning", "exclusion"]` to list them.
+- `export_dxf`: `files` lists only the files this call wrote. A missing board
+  is an `invalid_argument` error, not a kicad-cli failure.
+- `create_netclass` and `assign_net_to_class` are marked as closed-board
+  tools for the installed hooks; their behaviour is unchanged.
+
 ## Unreleased: schematic sync, session import and pair audit (minor release)
 
 - `update_pcb_from_schematic`: footprints with custom-shape pads are now placed
