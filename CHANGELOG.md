@@ -4,6 +4,89 @@ Releases are versioned by date, `YYYY.M.D`
 (see [Versioning](docs/TESTING_AND_RELEASE.md#versioning)). Argument-level
 compatibility notes are in [docs/API_MIGRATIONS.md](docs/API_MIGRATIONS.md).
 
+## 2026.12.26
+
+The project is renamed **REKonnect-KiCad**. The release package is now
+`rekonnect-kicad-pcm-v<version>-<platform>.zip`. The program, tool names,
+settings folder and KiCad plugin identifier are unchanged (`konnect`).
+
+KiCad 10.0.9: Konnect's copy of KiCad's API definitions is updated from a
+pre-10.0.7 snapshot to 10.0.9, and the features that opens up are added. The
+tool count grows from 301 to 317, and the toolsets from 26 to 27. Everything
+below was exercised against KiCad 10.0.9, live features on scratch boards in
+a separate KiCad.
+
+### Added
+
+- New toolset `pcb_variants`: `query_variants`, `manage_variants` and
+  `set_footprint_variant` (design variants on the open board, with
+  per-footprint DNP, BOM, position-file and field overrides), and
+  `query_embedded_files`, `embed_file` and `remove_embedded_file`
+  (datasheets, 3D models, worksheets and other files embedded in the board).
+- `get_board_view`, `set_board_view`, `save_board_copy` and `revert_board`
+  (`editor_navigation`): the editor's active and visible layers and display
+  modes; a copy of the live board, unsaved changes included, without touching
+  the open document; reload from file.
+- `add_board_table`, `add_reference_point` and `measure_board_text`
+  (`pcb_annotation`): tables, reference points, and text measured as KiCad
+  draws it.
+- `query_copper_items` (`pcb_routing_edit`): copper connected to an item, on
+  nets, in net classes or by id, with a hit test and per-layer padstack
+  presence.
+- `export_ps` (`pcb_export`) and `export_bom_xml` (`sch_export`).
+- Zones: `corner_smoothing` and `corner_radius` on `add_zone`,
+  `add_copper_pour` and `edit_zone`.
+- Solder-mask openings: `expose_copper` and `solder_mask_margin` on
+  `route_trace`, `route_arc`, `route_path` and `add_board_graphic`.
+- `add_board_text`: text boxes with `border`, `margins` and `knockout`.
+- `add_via`: `free`. `edit_component`: `pad_fab_properties`.
+  `group_board_items`: `locked`.
+- `run_drc`, `get_drc_violations` and `run_erc`: `include_severities` and
+  `exit_code_violations`.
+- Plot exports (`export_gerber`, `export_pdf`, `export_svg`, `export_dxf`,
+  `export_ps`): DNP footprints hidden, sketched or crossed out on fab
+  layers, sketched pads, `common_layers`; PDF and SVG `mode`; DXF units,
+  contours and drill origin; Gerber aperture-macro, netlist and extension
+  switches.
+- `export_3d`: `no_components`, `no_extra_pad_thickness`,
+  `no_optimize_step`, VRML model folder. `get_board_2d_view`: lighting.
+  `export_position_file`, `export_drill`, `export_gencad`, `export_ipc2581`,
+  `export_bom` and `export_schematic_pdf`: the remaining kicad-cli options.
+
+### Changed
+
+- `set_teardrops` works on a board open in KiCad (10.0.7 or later), as one
+  undo step; KiCad builds the teardrops at once. The closed-board path is
+  kept.
+- `set_active_layer` works on the open board, with readback. It used to
+  refuse as unsupported.
+- `query_traces` and `query_vias` with a net filter ask KiCad for that net
+  only, not the whole board.
+- Readbacks: `query_vias` (`free`), `query_traces` (`solder_mask`),
+  `query_zones` (corner smoothing), `get_component_pads` (`fab_property`,
+  `symbol_units`), `query_board_annotations` (text boxes, tables, reference
+  points, group lock), `get_board_info` (`graphics_defaults`),
+  `get_editor_selection` (`include_kicad_text`).
+- DRC and ERC no longer count excluded findings as errors or warnings; they
+  are reported as `excluded`.
+- `export_dxf` lists only the files it wrote, not the whole folder.
+
+### Verified, and what KiCad 10.0.9 does not do
+
+- Not shipped because KiCad ignores or refuses them: embedded fonts (dropped
+  at the next save), `RefreshEditor` (no handler), a solder-mask opening on a
+  non-copper layer (accepted, not saved), a mask margin without
+  `expose_copper`, a rotated text box, 3D `--min-distance`, SVG
+  `--page-size-mode`, BOM `--include-excluded-from-bom` (deprecated), and
+  HPGL plots (removed in KiCad 10).
+- `export_pdf`'s `variables` does not substitute board text in KiCad 10.0.9;
+  SVG, PS, DXF and Gerber do.
+- Embedded files are stored uncompressed, so the board grows by about 4/3 of
+  each file's size.
+- The schematic API is still empty in 10.0.9; schematic tools stay
+  file-based.
+- All existing tests pass unchanged against 10.0.9.
+
 ## 2026.12.7
 
 Better differential pairs in `route_board_native`. No tools added or removed.
