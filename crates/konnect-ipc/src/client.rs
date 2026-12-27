@@ -367,6 +367,12 @@ fn zones_from_items(items: &[prost_types::Any]) -> Vec<IpcZone> {
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
+        let corner_smoothing = match zone.settings.as_ref() {
+            Some(Settings::CopperSettings(copper)) => {
+                crate::item_options::CornerSmoothing::from_settings(copper)
+            }
+            _ => None,
+        };
         let (net_name, clearance, min_thickness, keepout) = match zone.settings.as_ref() {
             Some(Settings::CopperSettings(copper)) => (
                 copper
@@ -419,6 +425,7 @@ fn zones_from_items(items: &[prost_types::Any]) -> Vec<IpcZone> {
             outline_count: polygons.len(),
             clearance,
             min_thickness,
+            corner_smoothing,
             keepout,
             fill: zone
                 .filled_polygons
@@ -3005,7 +3012,7 @@ impl KiCadIpcClient {
 
     /// Begin a commit (undo group).
     pub fn begin_commit(&self) -> Result<String> {
-        let cmd = kiapi::common::commands::BeginCommit {};
+        let cmd = kiapi::common::commands::BeginCommit { header: None };
         let response_any = self.send_command(&cmd, "kiapi.common.commands.BeginCommit")?;
         let response: kiapi::common::commands::BeginCommitResponse =
             unpack_required(response_any, "BeginCommit")?;
@@ -3027,6 +3034,7 @@ impl KiCadIpcClient {
         message: &str,
     ) -> Result<()> {
         let cmd = kiapi::common::commands::EndCommit {
+            header: None,
             id: Some(kiapi::common::types::Kiid {
                 value: commit_id.to_string(),
             }),
@@ -3700,8 +3708,11 @@ impl KiCadIpcClient {
         net_filter: Option<&str>,
         layer_filter: Option<&str>,
     ) -> Result<Vec<IpcTrack>> {
-        let items =
-            self.get_items_in(document, kiapi::common::types::KiCadObjectType::KotPcbTrace)?;
+        let items = self.items_of_kind_on_net_in(
+            document,
+            kiapi::common::types::KiCadObjectType::KotPcbTrace,
+            net_filter,
+        )?;
         Ok(tracks_from_items(&items, net_filter, layer_filter))
     }
 
@@ -3713,8 +3724,11 @@ impl KiCadIpcClient {
         net_filter: Option<&str>,
         layer_filter: Option<&str>,
     ) -> Result<Vec<IpcTrackArc>> {
-        let items =
-            self.get_items_in(document, kiapi::common::types::KiCadObjectType::KotPcbArc)?;
+        let items = self.items_of_kind_on_net_in(
+            document,
+            kiapi::common::types::KiCadObjectType::KotPcbArc,
+            net_filter,
+        )?;
         Ok(arcs_from_items(&items, net_filter, layer_filter))
     }
 
@@ -3724,8 +3738,11 @@ impl KiCadIpcClient {
         document: kiapi::common::types::DocumentSpecifier,
         net_filter: Option<&str>,
     ) -> Result<Vec<IpcVia>> {
-        let items =
-            self.get_items_in(document, kiapi::common::types::KiCadObjectType::KotPcbVia)?;
+        let items = self.items_of_kind_on_net_in(
+            document,
+            kiapi::common::types::KiCadObjectType::KotPcbVia,
+            net_filter,
+        )?;
         Ok(vias_from_items(&items, net_filter))
     }
 
@@ -3977,6 +3994,9 @@ impl KiCadIpcClient {
         if (edit.clearance_mm.is_some() || edit.min_thickness_mm.is_some()) && !is_copper {
             anyhow::bail!("clearance and min_thickness apply only to copper zones");
         }
+        if (edit.corner_mode.is_some() || edit.corner_radius_mm.is_some()) && !is_copper {
+            anyhow::bail!("corner smoothing applies only to copper zones");
+        }
         if let Some(name) = &edit.name {
             zone.name = name.clone();
         }
@@ -3996,6 +4016,16 @@ impl KiCadIpcClient {
             }
             if let Some(min_thickness) = edit.min_thickness_mm {
                 copper.min_thickness = Some(crate::builders::distance(min_thickness));
+            }
+            if edit.corner_mode.is_some() || edit.corner_radius_mm.is_some() {
+                use crate::item_options::CornerSmoothing;
+                CornerSmoothing::merged(
+                    CornerSmoothing::from_settings(copper),
+                    edit.corner_mode,
+                    edit.corner_radius_mm,
+                )
+                .map_err(anyhow::Error::msg)?
+                .apply(copper);
             }
         }
         if let Some(points) = &edit.points {
@@ -6563,6 +6593,23 @@ fn first_duplicate<'a>(paths: &[&'a PathBuf]) -> Option<&'a PathBuf> {
     let mut seen = std::collections::HashSet::new();
     paths.iter().copied().find(|path| !seen.insert(*path))
 }
+
+/// `GetTextExtents` and `GetTextAsShapes`, in their own file.
+#[path = "text_rendering.rs"]
+mod text_rendering;
+
+/// Tracks, arcs and graphics with a solder-mask opening, in their own file.
+#[path = "solder_mask.rs"]
+mod solder_mask;
+
+/// Editor-view, document and item-query commands, in their own file.
+#[path = "client/live_queries.rs"]
+pub mod live_queries;
+
+/// Design variants, embedded files and the pad and via fields KiCad 10.0.7
+/// added, in their own file.
+#[path = "client/design_data.rs"]
+pub mod design_data;
 
 #[cfg(test)]
 mod recovery_tests {

@@ -566,6 +566,10 @@ pub struct IpcZone {
     /// Copper-zone settings, when KiCad sent them.
     pub clearance: Option<f64>,
     pub min_thickness: Option<f64>,
+    /// Corner smoothing of a copper zone's fill. `None` for other zones and
+    /// when KiCad sent no mode (before 10.0.7).
+    #[serde(default)]
+    pub corner_smoothing: Option<crate::item_options::CornerSmoothing>,
     /// Rule-area prohibitions, when this is a rule area.
     pub keepout: Option<IpcKeepout>,
     /// The copper KiCad filled, per layer: each filled polygon as rings, its
@@ -614,6 +618,10 @@ pub struct ZoneEdit {
     /// A new outline; replaces every existing outline polygon.
     pub points: Option<Vec<(f64, f64)>>,
     pub locked: Option<bool>,
+    /// Copper zones only: how the fill's corners are smoothed.
+    pub corner_mode: Option<crate::item_options::CornerMode>,
+    /// Copper zones only: chamfer distance or fillet radius in mm.
+    pub corner_radius_mm: Option<f64>,
 }
 
 /// What a rule area keeps out.

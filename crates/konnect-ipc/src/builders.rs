@@ -211,6 +211,7 @@ pub fn build_track(
         layer: layer_from_name(layer) as i32,
         net: Some(net(net_name, net_code)),
         parent: None,
+        solder_mask: None,
     }
 }
 
@@ -238,6 +239,7 @@ pub fn build_track_arc(
         layer: layer_from_name(layer) as i32,
         net: Some(net(net_name, net_code)),
         parent: None,
+        solder_mask: None,
     }
 }
 
@@ -300,6 +302,9 @@ pub fn build_via(
         net: Some(net(net_name, net_code)),
         r#type: ViaType::VtThrough as i32,
         parent: None,
+        is_free: false,
+        teardrop: None,
+        zone_layer_overrides: Vec::new(),
     }
 }
 
@@ -389,6 +394,9 @@ pub struct ZoneExtras {
     pub thermal_spoke_width_mm: Option<f64>,
     pub island: Option<IslandRemoval>,
     pub hatch: Option<HatchFill>,
+    /// Corner smoothing of the fill (KiCad 10.0.7 and later). `None` sends
+    /// no mode, which KiCad reads as corners left as drawn.
+    pub corner: Option<crate::item_options::CornerSmoothing>,
 }
 
 /// A rule area (keepout): an outline on one or more layers and what it
@@ -501,9 +509,9 @@ pub struct ZoneSpec<'a> {
 /// hand KiCad a fill that ignores every clearance it knows about.
 pub fn build_zone(spec: &ZoneSpec<'_>, net_code: i32) -> kiapi::board::types::Zone {
     use kiapi::board::types::{
-        CopperZoneSettings, HatchFillSettings, IslandRemovalMode, TeardropSettings, TeardropType,
-        ThermalSpokeSettings, ZoneBorderSettings, ZoneBorderStyle, ZoneConnectionSettings,
-        ZoneFillMode, ZoneHatchFillBorderMode, ZoneType,
+        CopperZoneSettings, HatchFillSettings, IslandRemovalMode, ThermalSpokeSettings,
+        ZoneBorderSettings, ZoneBorderStyle, ZoneConnectionSettings, ZoneFillMode,
+        ZoneHatchFillBorderMode, ZoneTeardropSettings, ZoneTeardropType, ZoneType,
     };
     let extras = &spec.extras;
     let (island_mode, min_island_area) = match extras.island {
@@ -533,7 +541,7 @@ pub fn build_zone(spec: &ZoneSpec<'_>, net_code: i32) -> kiapi::board::types::Zo
         }],
     };
 
-    let copper = CopperZoneSettings {
+    let mut copper = CopperZoneSettings {
         connection: Some(ZoneConnectionSettings {
             zone_connection: spec.connection as i32,
             thermal_spokes: Some(ThermalSpokeSettings {
@@ -571,10 +579,15 @@ pub fn build_zone(spec: &ZoneSpec<'_>, net_code: i32) -> kiapi::board::types::Zo
             border_mode: ZoneHatchFillBorderMode::ZhfbmUseMinZoneThickness as i32,
         }),
         net: Some(net(spec.net_name, net_code)),
-        teardrop: Some(TeardropSettings {
-            r#type: TeardropType::TdtNone as i32,
+        teardrop: Some(ZoneTeardropSettings {
+            r#type: ZoneTeardropType::ZtdtNone as i32,
         }),
+        corner_smoothing: 0,
+        corner_radius: None,
     };
+    if let Some(corner) = extras.corner {
+        corner.apply(&mut copper);
+    }
 
     kiapi::board::types::Zone {
         id: None, // KiCAD assigns the ID
@@ -682,6 +695,7 @@ fn board_shape(
         id: None, // KiCAD assigns
         locked: kiapi::common::types::LockedState::LsUnlocked as i32,
         parent: None,
+        solder_mask: None,
     }
 }
 

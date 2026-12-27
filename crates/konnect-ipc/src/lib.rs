@@ -4,6 +4,7 @@ pub mod gen;
 pub mod builders;
 pub mod client;
 mod endpoint;
+pub mod item_options;
 pub mod socket;
 pub mod transform;
 pub mod types;
@@ -14,5 +15,6 @@ pub use client::{
     UnreachableReason,
 };
 pub use endpoint::redact_endpoint;
+pub use item_options::{CornerMode, CornerSmoothing, IpcSolderMask, SolderMaskOpening};
 pub use socket::{candidate_socket_paths, detect_ipc_address, discover_endpoints};
 pub use types::*;
