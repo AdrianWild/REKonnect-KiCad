@@ -2611,3 +2611,220 @@ fn bus_alias_decides_kicads_bus_membership() {
     );
     assert_eq!(outsiders(&mut mcp), vec!["/DM", "/DP"], "alias removed");
 }
+
+/// The kicad-cli 10.0.9 options added on top of the existing exporters and
+/// checks: each one is passed to the real kicad-cli and must change the
+/// artifact the way its description says.
+#[test]
+#[ignore = "requires kicad-cli; run via e2e workflow"]
+fn kicad_10_0_9_plot_check_and_export_options_reach_kicad() {
+    let dir = tempfile::tempdir().unwrap();
+    let board = drilled_board(dir.path());
+    let schematic = dir.path().join("design.kicad_sch");
+    std::fs::copy(fixture("component_fields_kicad10.kicad_sch"), &schematic).unwrap();
+    let mut mcp = Mcp::spawn(&["pcb_export", "verification", "sch_export"]);
+    let out = |name: &str| dir.path().join(name);
+    let file_text = |path: PathBuf| std::fs::read_to_string(path).unwrap();
+    let dir_bytes = |directory: &Path| -> u64 {
+        std::fs::read_dir(directory)
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.metadata().unwrap().len())
+            .sum()
+    };
+
+    // PostScript: one file per layer, and the scale factor reaches the plot.
+    let ps = mcp.ok(
+        "export_ps",
+        json!({ "board": s(&board), "output_dir": s(&out("ps")), "layers": ["F.Cu", "B.Cu"] }),
+    );
+    let ps_files = names(&ps);
+    assert_eq!(ps_files.len(), 2, "{ps}");
+    let plain_ps = file_text(out("ps").join(&ps_files[0]));
+    assert!(plain_ps.starts_with("%!PS"), "not PostScript");
+    let scaled = mcp.ok(
+        "export_ps",
+        json!({
+            "board": s(&board), "output_dir": s(&out("ps-scaled")), "layers": ["F.Cu", "B.Cu"],
+            "x_scale_factor": 1.5, "track_width_correction": -0.05, "common_layers": ["Edge.Cuts"]
+        }),
+    );
+    assert_ne!(
+        plain_ps,
+        file_text(out("ps-scaled").join(&names(&scaled)[0])),
+        "scale factor, width correction and common layer changed nothing"
+    );
+    assert!(mcp
+        .refused(
+            "export_ps",
+            json!({ "board": s(&board), "output_dir": s(&out("ps-refused")), "layers": ["F.Cu"],
+                    "hide_dnp_on_fab": true, "crossout_dnp_on_fab": true }),
+        )
+        .contains("hide_dnp_on_fab"));
+    assert!(!out("ps-refused").exists(), "a refusal wrote a directory");
+
+    // PDF: a page per layer in one file, or a file per layer.
+    let multipage = mcp.ok(
+        "export_pdf",
+        json!({ "board": s(&board), "output": s(&out("pages.pdf")), "layers": ["F.Cu", "B.Cu"],
+                "mode": "multipage", "background_color": "#102030" }),
+    );
+    assert_eq!(multipage["pages"], 2, "{multipage}");
+    assert!(std::fs::read(out("pages.pdf"))
+        .unwrap()
+        .starts_with(b"%PDF"));
+    let per_layer = mcp.ok(
+        "export_pdf",
+        json!({ "board": s(&board), "output": s(&out("pdf-layers")), "layers": ["F.Cu", "B.Cu"], "mode": "per_layer" }),
+    );
+    assert_eq!(names(&per_layer).len(), 2, "{per_layer}");
+    let svg_layers = mcp.ok(
+        "export_svg",
+        json!({ "board": s(&board), "output": s(&out("svg-layers")), "layers": ["F.Cu", "B.Cu"],
+                "mode": "per_layer", "drill_shape": "none" }),
+    );
+    assert_eq!(names(&svg_layers).len(), 2, "{svg_layers}");
+    assert!(mcp
+        .refused(
+            "export_pdf",
+            json!({ "board": s(&board), "output": s(&out("no-layers.pdf")), "mode": "multipage" }),
+        )
+        .contains("layers"));
+
+    // DXF: millimetre output differs from the inch default.
+    for (name, extra) in [
+        ("dxf-in", json!({})),
+        ("dxf-mm", json!({ "units": "mm", "use_contours": true })),
+    ] {
+        let mut args =
+            json!({ "board": s(&board), "output_dir": s(&out(name)), "layers": ["F.Cu"] });
+        args.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        mcp.ok("export_dxf", args);
+    }
+    assert_ne!(dir_bytes(&out("dxf-in")), dir_bytes(&out("dxf-mm")));
+
+    // Gerber: without Protel extensions every layer file is .gbr.
+    let gerber = mcp.ok(
+        "export_gerber",
+        json!({ "board": s(&board), "output_dir": s(&out("gerber")), "layers": ["F.Cu", "B.Cu"],
+                "drill_file": false, "no_protel_extensions": true, "no_netlist_attributes": true }),
+    );
+    let layer_files: Vec<String> = names(&gerber)
+        .into_iter()
+        .filter(|name| !name.ends_with(".gbrjob"))
+        .collect();
+    assert!(
+        !layer_files.is_empty() && layer_files.iter().all(|name| name.ends_with(".gbr")),
+        "{layer_files:?}"
+    );
+
+    // Gerber drill precision.
+    mcp.ok(
+        "export_drill",
+        json!({ "board": s(&board), "output_dir": s(&out("drill")), "format": "gerber", "gerber_precision": 5 }),
+    );
+    let drill_text: String = std::fs::read_dir(out("drill"))
+        .unwrap()
+        .flatten()
+        .map(|entry| std::fs::read_to_string(entry.path()).unwrap_or_default())
+        .collect();
+    assert!(
+        drill_text.contains("%FSLAX45Y45*%"),
+        "precision 5 not applied"
+    );
+
+    // GenCAD and IPC-2581.
+    mcp.ok(
+        "export_gencad",
+        json!({ "board": s(&board), "output": s(&out("plain.cad")) }),
+    );
+    mcp.ok(
+        "export_gencad",
+        json!({ "board": s(&board), "output": s(&out("unique.cad")), "unique_pins": true, "unique_footprints": true }),
+    );
+    assert_ne!(file_text(out("plain.cad")), file_text(out("unique.cad")));
+    mcp.ok(
+        "export_ipc2581",
+        json!({ "board": s(&board), "output": s(&out("board.xml")), "bom_revision": "R7", "bom_internal_id_field": "Value" }),
+    );
+    assert!(file_text(out("board.xml")).contains(r#"<BomHeader revision="R7""#));
+
+    // 3D: a board without its components is a smaller model.
+    mcp.ok(
+        "export_3d",
+        json!({ "board": s(&board), "output": s(&out("full.glb")), "format": "glb" }),
+    );
+    mcp.ok(
+        "export_3d",
+        json!({ "board": s(&board), "output": s(&out("bare.glb")), "format": "glb", "no_components": true }),
+    );
+    assert!(
+        std::fs::metadata(out("bare.glb")).unwrap().len()
+            <= std::fs::metadata(out("full.glb")).unwrap().len()
+    );
+
+    // DRC: the severity filter and the exit code are reported, not raised.
+    let errors_only = mcp.ok(
+        "run_drc",
+        json!({ "board": s(&board), "include_severities": ["error"], "exit_code_violations": true }),
+    );
+    assert_eq!(
+        errors_only["included_severities"],
+        json!(["error"]),
+        "{errors_only}"
+    );
+    assert_eq!(errors_only["warnings"], 0, "{errors_only}");
+    let listed = errors_only["total_violations"].as_u64().unwrap();
+    assert_eq!(
+        errors_only["kicad_exit_code"],
+        if listed > 0 { 5 } else { 0 },
+        "{errors_only}"
+    );
+    assert_eq!(errors_only["kicad_reports_violations"], listed > 0);
+    let everything = mcp.ok(
+        "run_drc",
+        json!({ "board": s(&board), "include_severities": ["error", "warning", "exclusion"] }),
+    );
+    assert!(everything["total_violations"].as_u64().unwrap() >= listed);
+    assert!(everything.get("kicad_exit_code").is_none(), "{everything}");
+
+    // ERC takes the same two options.
+    let erc = mcp.ok(
+        "run_erc",
+        json!({ "schematic": s(&schematic), "include_severities": ["warning"], "exit_code_violations": true }),
+    );
+    assert_eq!(erc["included_severities"], json!(["warning"]), "{erc}");
+    assert_eq!(erc["errors"], 0, "{erc}");
+    assert_eq!(
+        erc["kicad_reports_violations"],
+        erc["total"].as_u64().unwrap() > 0,
+        "{erc}"
+    );
+
+    // Schematic outputs: the BOM XML and a PDF without property popups.
+    let bom_xml = mcp.ok(
+        "export_bom_xml",
+        json!({ "schematic": s(&schematic), "output": s(&out("bom.xml")) }),
+    );
+    let xml = file_text(out("bom.xml"));
+    assert!(
+        xml.contains("<export") && xml.trim_end().ends_with("</export>"),
+        "{bom_xml}"
+    );
+    assert!(xml.contains("<comp "), "no component in the BOM XML");
+    mcp.ok(
+        "export_schematic_pdf",
+        json!({ "schematic": s(&schematic), "output": s(&out("sch.pdf")) }),
+    );
+    mcp.ok(
+        "export_schematic_pdf",
+        json!({ "schematic": s(&schematic), "output": s(&out("sch-plain.pdf")), "exclude_pdf_property_popups": true }),
+    );
+    assert!(
+        std::fs::metadata(out("sch-plain.pdf")).unwrap().len()
+            < std::fs::metadata(out("sch.pdf")).unwrap().len(),
+        "dropping the property popups did not shrink the PDF"
+    );
+}

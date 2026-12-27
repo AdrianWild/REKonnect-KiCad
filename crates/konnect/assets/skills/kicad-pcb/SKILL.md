@@ -373,9 +373,15 @@ Each of steps 3, 4 and 6 is one undo step in KiCad (Ctrl+Z). Nothing is saved.
 
 ### Teardrops, dimensions, barcodes, groups, layers
 
-- **Teardrops:** `set_teardrops` needs the board closed in KiCad (KiCad's API
-  cannot switch them on). KiCad builds them and keeps them current on every
-  refill. With the board open, tell the user to use Edit > Edit Teardrops.
+- **Teardrops:** `set_teardrops` works on the board open in KiCad (10.0.7 or
+  later) as one undo step, or on a closed board. KiCad builds them and keeps
+  them current on every refill.
+- **Variants and embedded files** (`pcb_variants`, board open in KiCad):
+  manage design variants, set a footprint's per-variant DNP, BOM and field
+  overrides, and embed datasheets or 3D models in the board.
+- **View:** `get_board_view` / `set_board_view` (`editor_navigation`) read
+  and set the active and visible layers; `save_board_copy` writes the live
+  board, unsaved changes included, to another file for checks and renders.
 - **Dimensions, barcodes, groups** (`pcb_annotation`, board open in KiCad):
   `add_dimension` reports the measurement KiCad drew; place `add_barcode`
   clear of pads and silkscreen, since KiCad's DRC keeps 1 mm around it.
